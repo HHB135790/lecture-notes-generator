@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import threading
 import time
 import urllib.parse
@@ -233,3 +234,59 @@ def download_asset(asset, dest_dir, progress=None, cancel_event=None, timeout=30
         except Exception:
             pass
         raise
+
+
+def cleanup_old_artifacts(runtime_dir, current_version=None, keep_backups=1):
+    """版本升级后清理上一版遗留的更新资源（在 desktop.py 启动时调用）。
+
+    - 仅当程序版本变化（runtime/updates/.cleaned_version 与当前 version.json 不同）才执行；
+      同一版本内保留已下载的待安装更新包，不误删。
+    - 删除 runtime/updates 下的旧补丁/安装包 zip、.part 和 apply_* 解压临时目录；保留 apply.log。
+    - runtime/_patch_backup_* 只保留最新 keep_backups 个（用于回滚），更老的删除。
+    - 绝不触碰 runtime/tasks、settings.json、登录态、历史讲义等用户数据。
+    """
+    rt = Path(runtime_dir)
+    cur = str(current_version if current_version is not None else load_version()).strip()
+    result = {'removed': [], 'kept_backup': '', 'skipped': True}
+    if not cur:
+        return result
+    updates = rt / 'updates'
+    marker = updates / '.cleaned_version'
+    try:
+        last = marker.read_text(encoding='utf-8').strip() if marker.is_file() else ''
+    except Exception:
+        last = ''
+    if last == cur:
+        return result
+    result['skipped'] = False
+    if updates.is_dir():
+        for p in list(updates.iterdir()):
+            try:
+                if p.is_dir() and p.name.startswith('apply_'):
+                    shutil.rmtree(p)
+                    result['removed'].append('updates/' + p.name)
+                elif p.is_file() and p.name.lower().endswith(('.zip', '.part')):
+                    p.unlink()
+                    result['removed'].append('updates/' + p.name)
+            except Exception:
+                pass
+    try:
+        backups = [d for d in rt.iterdir() if d.is_dir() and d.name.startswith('_patch_backup_')]
+    except Exception:
+        backups = []
+    backups.sort(key=lambda d: d.stat().st_mtime, reverse=True)
+    keep = max(0, int(keep_backups))
+    if backups:
+        result['kept_backup'] = backups[0].name if keep > 0 else ''
+    for d in backups[keep:]:
+        try:
+            shutil.rmtree(d)
+            result['removed'].append(d.name)
+        except Exception:
+            pass
+    try:
+        updates.mkdir(parents=True, exist_ok=True)
+        marker.write_text(cur + '\n', encoding='utf-8')
+    except Exception:
+        pass
+    return result

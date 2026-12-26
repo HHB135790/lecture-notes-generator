@@ -118,6 +118,33 @@ class UpdaterTest(unittest.TestCase):
         key, a = core.choose_asset(r)
         self.assertEqual(key, 'patch')
 
+    def test_cleanup_old_artifacts_on_version_change(self):
+        with tempfile.TemporaryDirectory() as td:
+            rt = Path(td)
+            upd = rt / 'updates'; upd.mkdir()
+            (upd / 'old.zip').write_bytes(b'old')
+            (upd / 'old.part').write_bytes(b'old')
+            (upd / 'apply_old').mkdir(); (upd / 'apply_old' / 'x.txt').write_text('x')
+            (upd / 'apply.log').write_text('log')
+            (rt / 'tasks').mkdir(); (rt / 'tasks' / 'keep.txt').write_text('keep')
+            (rt / 'settings.json').write_text('{}')
+            b1 = rt / '_patch_backup_20260101-000000'; b2 = rt / '_patch_backup_20260102-000000'
+            b1.mkdir(); b2.mkdir(); os.utime(b1, (1000, 1000)); os.utime(b2, (2000, 2000))
+            r = core.cleanup_old_artifacts(rt, '2026.12.26.10')
+            self.assertFalse(r['skipped'])
+            self.assertFalse((upd / 'old.zip').exists()); self.assertFalse((upd / 'old.part').exists())
+            self.assertFalse((upd / 'apply_old').exists()); self.assertTrue((upd / 'apply.log').exists())
+            self.assertTrue((rt / 'tasks' / 'keep.txt').exists()); self.assertTrue((rt / 'settings.json').exists())
+            self.assertTrue(b2.exists()); self.assertFalse(b1.exists())
+            self.assertEqual((upd / '.cleaned_version').read_text().strip(), '2026.12.26.10')
+            # 同一版本内不删待安装的已下载包
+            (upd / 'pending.zip').write_bytes(b'new')
+            r2 = core.cleanup_old_artifacts(rt, '2026.12.26.10')
+            self.assertTrue(r2['skipped']); self.assertTrue((upd / 'pending.zip').exists())
+            # 升到下一版时清掉上一版下载包
+            r3 = core.cleanup_old_artifacts(rt, '2026.12.26.11')
+            self.assertFalse(r3['skipped']); self.assertFalse((upd / 'pending.zip').exists()); self.assertTrue(b2.exists())
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

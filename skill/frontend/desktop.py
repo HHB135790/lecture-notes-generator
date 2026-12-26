@@ -327,6 +327,17 @@ def main():
         except Exception:
             pass
     _log('--- desktop start (frozen=%s) pid=%s' % (getattr(sys, 'frozen', False), os.getpid()))
+    # 版本升级后的旧资源清理：只清 runtime/updates 旧下载/解压临时目录与多余旧备份，不碰用户数据
+    try:
+        _skill_dir = str(HERE.parent)
+        if _skill_dir not in sys.path:
+            sys.path.insert(0, _skill_dir)
+        from updater import core as _updater_core
+        _clean = _updater_core.cleanup_old_artifacts(rt)
+        if _clean.get('removed'):
+            _log('已清理上一版遗留的更新资源：%s' % '、'.join(_clean['removed'][:10]))
+    except Exception:
+        pass
     try:
         keys = ('PATH', 'PATHEXT', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'SystemRoot', 'ComSpec',
                 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROCESSOR_ARCHITECTURE', 'PYTHONIOENCODING', 'PYTHONPATH', 'PYTHONHOME')
