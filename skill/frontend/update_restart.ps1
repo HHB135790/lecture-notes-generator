@@ -26,8 +26,11 @@ try {
   $apply = Join-Path $ApplyDir 'apply-update.ps1'
   if (-not (Test-Path -LiteralPath $apply)) { Write-Log "missing apply script: $apply"; exit 2 }
   $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  & $ps -NoProfile -ExecutionPolicy Bypass -File $apply -InstallDir $InstallDir *>> $LogPath
+  $out = & $ps -NoProfile -ExecutionPolicy Bypass -File $apply -InstallDir $InstallDir 2>&1
   $rc = $LASTEXITCODE
+  if ($out) {
+    try { Add-Content -LiteralPath $LogPath -Value (($out | Out-String).Trim()) -Encoding UTF8 } catch {}
+  }
   Write-Log "apply exit code=$rc"
   if ($rc -ne 0) { Write-Log "apply failed rc=$rc" }
   if ($FlagPath -and (Test-Path -LiteralPath $FlagPath)) {

@@ -2729,10 +2729,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     log_path.unlink()
             except Exception:
                 pass
-            args = ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(helper),
+            ps_exe = os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+            if not os.path.isfile(ps_exe):
+                ps_exe = shutil.which('powershell.exe') or 'powershell.exe'
+            args = [ps_exe, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(helper),
                     '-ParentPid', str(os.getpid()), '-ApplyDir', str(root), '-InstallDir', str(PROJECT_ROOT),
                     '-LogPath', str(log_path), '-FlagPath', str(_update_dir() / 'update_restart.flag')]
-            flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0x00000008)
+            # 注意：不要同时加 DETACHED_PROCESS + CREATE_NO_WINDOW —— 实测 PowerShell 会以 0 立即退出、根本不执行脚本。
+            flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
             subprocess.Popen(args, cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
             _set_update_state(status='applying')
