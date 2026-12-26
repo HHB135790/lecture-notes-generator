@@ -1,6 +1,9 @@
 {
-  "feed_url": "https://github.com/HHB135790/lecture-notes-generator/releases/latest/download/latest.json",
-  "timeout": 6,
-  "download_timeout": 30,
+  "feed_url": "https://ghproxy.net/https://github.com/HHB135790/lecture-notes-generator/releases/latest/download/latest.json",
+  "fallback_feed_urls": [
+    "https://github.com/HHB135790/lecture-notes-generator/releases/latest/download/latest.json"
+  ],
+  "timeout": 15,
+  "download_timeout": 90,
   "allow_http": false
 }

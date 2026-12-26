@@ -15,6 +15,7 @@ import json
 import os
 import re
 import threading
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -58,7 +59,7 @@ def _compare(a, b):
 
 
 def get_config(config_path=None):
-    cfg = {'feed_url': '', 'timeout': DEFAULT_TIMEOUT, 'download_timeout': DEFAULT_DOWNLOAD_TIMEOUT,
+    cfg = {'feed_url': '', 'fallback_feed_urls': [], 'timeout': DEFAULT_TIMEOUT, 'download_timeout': DEFAULT_DOWNLOAD_TIMEOUT,
            'allow_http': False}
     p = Path(config_path) if config_path else CONFIG_FILE
     try:
@@ -91,19 +92,47 @@ def _fetch_bytes(url, timeout):
         return r.read(), dict(r.headers.items())
 
 
+def _with_cache_bust(url):
+    """给清单请求加毫秒时间戳，绕开 GitHub 加速镜像对 latest.json 的旧缓存。"""
+    sep = '&' if '?' in url else '?'
+    return url + sep + 'ts=' + str(int(time.time() * 1000))
+
+
 def check_for_update(current_version=None, config=None, config_path=None, timeout=None, feed_url=None):
     cfg = dict(get_config(config_path) if config is None else config)
     cur = str(current_version if current_version is not None else load_version()).strip()
-    feed = str(feed_url or cfg.get('feed_url') or '').strip()
-    out = {'ok': True, 'enabled': bool(feed), 'current': cur, 'latest': '', 'update_available': False,
+    if feed_url:
+        urls = [str(feed_url).strip()]
+    else:
+        primary = str(cfg.get('feed_url') or '').strip()
+        fallback = cfg.get('fallback_feed_urls') or []
+        if isinstance(fallback, str):
+            fallback = [fallback]
+        urls = [primary] + [str(x).strip() for x in fallback if str(x).strip()]
+        urls = [x for i, x in enumerate(urls) if x and x not in urls[:i]]
+    feed = urls[0] if urls else ''
+    out = {'ok': True, 'enabled': bool(urls), 'current': cur, 'latest': '', 'update_available': False,
            'notes': [], 'published_at': '', 'assets': {}, 'feed_url': feed, 'error': ''}
-    if not feed:
+    if not urls:
         out['reason'] = '未配置更新源'
         return out
+    last_err = ''
+    used_feed = feed
+    manifest = None
+    for url in urls:
+        try:
+            _validate_url(url, cfg)
+            raw, _headers = _fetch_bytes(_with_cache_bust(url), float(timeout or cfg.get('timeout') or DEFAULT_TIMEOUT))
+            manifest = json.loads(raw.decode('utf-8-sig'))
+            used_feed = url
+            break
+        except Exception as e:
+            last_err = str(e)[:300]
+            manifest = None
     try:
-        _validate_url(feed, cfg)
-        raw, _headers = _fetch_bytes(feed, float(timeout or cfg.get('timeout') or DEFAULT_TIMEOUT))
-        manifest = json.loads(raw.decode('utf-8-sig'))
+        if manifest is None:
+            raise UpdateError(last_err or '无法获取版本清单')
+        out['feed_url'] = used_feed
         if not isinstance(manifest, dict):
             raise UpdateError('版本清单不是 JSON 对象')
         latest = str(manifest.get('version') or '').strip()
