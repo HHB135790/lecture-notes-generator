@@ -1608,7 +1608,7 @@ body.guide-open{overflow:hidden}
       <div class="update-progress-text" id="updateProgressText"></div>
     </div>
     <div class="update-done" id="updateDone" style="display:none"></div>
-    <div class="update-help">下载只保存到本机 <code>runtime\updates</code>，不会自动运行或安装。补丁包解压后双击 apply-update.bat；完整安装包双击运行覆盖安装即可（都保留 runtime 里的设置、Key、登录态和历史讲义）。</div>
+    <div class="update-help">补丁下载校验完成后，点「立即更新并重启」会自动关闭窗口、应用补丁并重新打开生成器（保留 runtime 里的设置、Key、登录态和历史讲义）。也可以手动解压补丁双击 apply-update.bat；完整安装包需双击运行覆盖安装。</div>
   </div>
 </div>
 
@@ -2755,9 +2755,19 @@ body.guide-open{overflow:hidden}
       var h = document.createElement('div'); h.className = 'up-ok'; h.textContent = '✓ 下载完成，已通过 SHA256 校验'; done.appendChild(h);
       var p = document.createElement('div'); p.className = 'up-path'; p.textContent = st.path || ''; done.appendChild(p);
       var s1 = document.createElement('div'); s1.className = 'up-sub';
-      s1.textContent = st.asset === 'full' ? '这是完整安装包：双击运行覆盖安装即可（保留 runtime 用户数据）。' : '这是补丁压缩包：解压后双击 apply-update.bat 即可更新（保留 runtime 用户数据）。';
-      done.appendChild(s1);
-      var s2 = document.createElement('div'); s2.className = 'up-sub'; s2.textContent = '下载只保存文件，不会自动安装或运行。'; done.appendChild(s2);
+      var s2 = document.createElement('div'); s2.className = 'up-sub';
+      if (st.asset === 'full') {
+        s1.textContent = '这是完整安装包：双击运行覆盖安装即可（保留 runtime 用户数据）。';
+        s2.textContent = '下载只保存文件，不会自动运行安装包。';
+        done.appendChild(s1); done.appendChild(s2);
+      } else {
+        s1.textContent = '补丁已下载并校验。点击下面的「立即更新并重启」，会自动关闭窗口、应用补丁并重新打开生成器；设置、Key、登录态和历史讲义都会保留。';
+        done.appendChild(s1);
+        var applyBtn = document.createElement('button'); applyBtn.type = 'button'; applyBtn.id = 'updateApplyBtn';
+        applyBtn.className = 'update-dl-btn primary'; applyBtn.style.marginTop = '10px'; applyBtn.textContent = '立即更新并重启';
+        applyBtn.addEventListener('click', applyDownloadedUpdate); done.appendChild(applyBtn);
+        s2.textContent = '如果自动更新失败，也可以手动解压补丁并双击 apply-update.bat。'; done.appendChild(s2);
+      }
     } else if (st.status === 'error') {
       wrap.style.display = 'none';
       Array.prototype.forEach.call(btns, function (b) { b.disabled = false; });
@@ -2773,6 +2783,32 @@ body.guide-open{overflow:hidden}
       if (st.status === 'downloading') setTimeout(pollUpdateStatus, 500);
       else updateBusy = false;
     }).catch(function () { if (updateBusy) setTimeout(pollUpdateStatus, 1000); });
+  }
+  function applyDownloadedUpdate() {
+    var btn = $('updateApplyBtn');
+    if (btn) { if (btn.disabled) return; btn.disabled = true; btn.textContent = '正在应用更新…'; }
+    fetch('/api/update/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.ok) {
+          if (btn) { btn.disabled = false; btn.textContent = '立即更新并重启'; }
+          toast('自动更新失败', (d && d.detail) || '请稍后再试，或手动解压补丁运行 apply-update.bat。');
+          return;
+        }
+        if (d.test_mode) {
+          var done = $('updateDone'); if (done) { done.innerHTML = ''; var h = document.createElement('div'); h.className = 'up-ok'; h.textContent = '测试模式：已解压校验补丁结构（未重启）'; done.appendChild(h); }
+          return;
+        }
+        var doneEl = $('updateDone');
+        if (doneEl) {
+          doneEl.innerHTML = '';
+          var h2 = document.createElement('div'); h2.className = 'up-ok'; h2.textContent = '正在应用更新并重启…'; doneEl.appendChild(h2);
+          var sub = document.createElement('div'); sub.className = 'up-sub'; sub.textContent = '窗口会短暂关闭，几秒后自动重新打开新版本。'; doneEl.appendChild(sub);
+        }
+        setTimeout(function () { try { window.close(); } catch (e) {} }, 900);
+      }).catch(function () {
+        if (btn) { btn.disabled = false; btn.textContent = '立即更新并重启'; }
+        toast('自动更新失败', '请求失败，请稍后再试，或手动解压补丁运行 apply-update.bat。');
+      });
   }
   function startUpdateDownload(assetKey) {
     if (updateBusy) return;

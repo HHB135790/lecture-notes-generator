@@ -35,7 +35,7 @@
 - 打开页面后约 1.6 秒，前端异步请求 `/api/update/check`；**不阻塞生成**，检查失败/没有网络时静默忽略。
 - 页头另有手动 **「检查更新」** 按钮：点击立即检查；有更新直接弹出更新说明与下载按钮；已是最新会提示「已是最新版本」及当前版本号；失败提示原因。
 - 清单版本比当前 `version.json` 新 → 页头出现「发现新版本 vX」药丸；点开看更新说明 + 下载按钮。
-- 点下载 → `/api/update/download` 后台线程下载到 `runtime/updates/`，前端轮询进度；完成后显示文件路径与「下载只保存文件，不会自动安装」。
+- 点下载 → `/api/update/download` 后台线程下载到 `runtime/updates/`，前端轮询进度；完成后显示文件路径与 **「立即更新并重启」** 按钮。点击后 `/api/update/apply` 解压补丁到 staging，由 `skill/frontend/update_restart.ps1` 等主窗口进程退出、自动应用补丁并重新启动生成器；`desktop.py` 监听 `runtime/update_restart.flag` 关闭窗口退出。失败时仍可手动解压双击 `apply-update.bat`。
 - 当前只做检测/下载/校验；应用更新仍用补丁包里的 `apply-update.bat` 或完整安装包覆盖安装（都保留 `runtime` 用户数据）。下载文件不会自动执行。
 
 ## 发布（内容怎么变都行）

@@ -310,6 +310,7 @@ def main():
         os.environ['LECTURE_PYTHON'] = sys.executable
     port = args.port or (8765 if _port_available(8765) else _free_port())
     os.environ['LECTURE_PORT'] = str(port)
+    os.environ['LECTURE_DESKTOP'] = '1'
     os.environ.setdefault('LECTURE_RUNTIME_DIR', _runtime_dir())
     rt = Path(os.environ['LECTURE_RUNTIME_DIR'])
     rt.mkdir(parents=True, exist_ok=True)
@@ -418,6 +419,29 @@ def main():
     _log('正在打开窗口（Edge app 模式）… %s' % edge)
     # CREATE_NO_WINDOW：确保不会附带任何控制台窗口（之前调试加的 --enable-logging 会让 Edge 开一个黑窗口）
     proc = subprocess.Popen(cmd, creationflags=0x08000000)
+    # 应用内「立即更新并重启」：后端写入 update_restart.flag 后，关闭本窗口（正常退出流程 → 停服务 → 交给外部 helper 应用补丁并重新启动）
+    restart_flag = rt / 'update_restart.flag'
+
+    def _watch_update_restart():
+        while proc.poll() is None:
+            try:
+                if restart_flag.exists():
+                    try:
+                        restart_flag.unlink()
+                    except Exception:
+                        pass
+                    _log('收到应用内更新重启请求，关闭窗口以应用补丁…')
+                    try:
+                        proc.terminate()
+                    except Exception:
+                        pass
+                    return
+            except Exception:
+                pass
+            time.sleep(0.3)
+
+    if not args.autoclose:
+        threading.Thread(target=_watch_update_restart, daemon=True).start()
     if args.autoclose and args.autoclose > 0:
         def _close():
             try:

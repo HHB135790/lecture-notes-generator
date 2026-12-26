@@ -21,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -2177,6 +2178,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.handle_dsh_consent()
         elif self.path.split('?', 1)[0] == '/api/update/download':
             self.handle_update_download()
+        elif self.path.split('?', 1)[0] == '/api/update/apply':
+            self.handle_update_apply()
         elif self.path.split('?', 1)[0] == '/api/open_folder':
             self.handle_open_folder()
         elif self.path.split('?', 1)[0] == '/api/tasks_cleanup':
@@ -2661,6 +2664,89 @@ class Handler(http.server.BaseHTTPRequestHandler):
         threading.Thread(target=worker, daemon=True, name='lecture-update-download').start()
         with _update_lock:
             self.send_json({'ok': True, 'state': dict(_update_state)})
+
+    def handle_update_apply(self):
+        """POST /api/update/apply：应用已下载校验的补丁并自动重启。
+
+        流程：解压到 runtime/updates/apply_* → 启动外部 update_restart.ps1（等本进程退出）→
+        写 update_restart.flag → desktop.py 关闭窗口并退出 → helper 运行 apply-update.ps1 → 重新打开生成器。
+        """
+        if update_core is None:
+            self.send_json({'ok': False, 'detail': '更新器未安装'}, 400)
+            return
+        with _update_lock:
+            st = dict(_update_state)
+        if st.get('status') == 'applying':
+            self.send_json({'ok': True, 'applying': True, 'detail': '正在应用更新并重启…'})
+            return
+        if st.get('status') != 'done' or not st.get('path'):
+            self.send_json({'ok': False, 'detail': '还没有下载好的更新包，请先下载补丁'}, 400)
+            return
+        if st.get('asset') != 'patch':
+            self.send_json({'ok': False, 'detail': '完整安装包需要手动运行安装程序；请下载补丁来自动更新'}, 400)
+            return
+        test_mode = bool(os.environ.get('LECTURE_UPDATE_TEST_APPLY'))
+        if not os.environ.get('LECTURE_DESKTOP') and not test_mode:
+            self.send_json({'ok': False, 'detail': '当前不是桌面窗口启动，无法自动重启；请手动解压补丁运行 apply-update.bat'}, 400)
+            return
+        upd_dir = _update_dir()
+        try:
+            zpath = Path(st['path']).resolve()
+            upd_resolved = upd_dir.resolve()
+            if zpath.parent != upd_resolved or not zpath.is_file():
+                raise ValueError('更新包路径不在 runtime/updates 或文件不存在')
+            staging = upd_dir / ('apply_' + time.strftime('%Y%m%d-%H%M%S') + '_' + uuid.uuid4().hex[:6])
+            staging.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(zpath) as z:
+                for info in z.infolist():
+                    if info.is_dir():
+                        continue
+                    target = (staging / info.filename).resolve()
+                    try:
+                        target.relative_to(staging.resolve())
+                    except Exception:
+                        raise ValueError('更新包里有不安全路径')
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with z.open(info) as src, open(target, 'wb') as dst:
+                        shutil.copyfileobj(src, dst)
+            root = None
+            for cand in [staging] + [p for p in staging.rglob('*') if p.is_dir()]:
+                if (cand / 'apply-update.ps1').is_file() and (cand / 'manifest.json').is_file() and (cand / 'payload').is_dir():
+                    root = cand
+                    break
+            if root is None:
+                raise ValueError('更新包里缺少 apply-update.ps1 / manifest.json / payload')
+            if test_mode:
+                _set_update_state(status='done', staging=str(root), test_applied=True)
+                self.send_json({'ok': True, 'test_mode': True, 'staging': str(root), 'detail': '测试模式：已解压并校验补丁结构，未执行重启'})
+                return
+            helper = HERE / 'update_restart.ps1'
+            if not helper.is_file():
+                raise ValueError('缺少自动重启脚本 update_restart.ps1')
+            log_path = upd_dir / 'apply.log'
+            try:
+                if log_path.exists():
+                    log_path.unlink()
+            except Exception:
+                pass
+            args = ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(helper),
+                    '-ParentPid', str(os.getpid()), '-ApplyDir', str(root), '-InstallDir', str(PROJECT_ROOT),
+                    '-LogPath', str(log_path)]
+            flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0x00000008)
+            subprocess.Popen(args, cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
+            _set_update_state(status='applying')
+            self.send_json({'ok': True, 'applying': True, 'detail': '正在应用更新并重启…'})
+            flag_path = upd_dir / 'update_restart.flag'
+            flag_data = {'pid': os.getpid(), 'staging': str(root), 'time': time.time()}
+            def _write_flag():
+                try:
+                    flag_path.write_text(json.dumps(flag_data), encoding='utf-8')
+                except Exception:
+                    pass
+            threading.Timer(0.45, _write_flag).start()
+        except Exception as e:
+            self.send_json({'ok': False, 'detail': '准备更新失败：' + str(e)[:200]}, 500)
 
     def handle_open_folder(self):
         try:
