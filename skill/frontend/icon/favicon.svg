@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2E6B5A"/>
+      <stop offset="1" stop-color="#12352C"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFEF9"/>
+      <stop offset="1" stop-color="#F2F0E3"/>
+    </linearGradient>
+    <filter id="sheetShadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#06121F" flood-opacity="0.45"/>
+    </filter>
+    <filter id="sealShadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#5E1810" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- tile: 墨蓝 -->
+  <rect x="6" y="6" width="244" height="244" rx="56" fill="url(#tile)"/>
+  <rect x="7.5" y="7.5" width="241" height="241" rx="55" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="3"/>
+
+  <!-- 纸页：讲义 -->
+  <g transform="rotate(-4 128 124)" filter="url(#sheetShadow)">
+    <path d="M76 44 H170 L196 70 V204 a10 10 0 0 1 -10 10 H76 a10 10 0 0 1 -10 -10 V54 a10 10 0 0 1 10 -10 Z" fill="url(#paper)"/>
+    <!-- 折角 -->
+    <path d="M170 44 V62 a8 8 0 0 0 8 8 H196 Z" fill="#E6E0CC"/>
+    <path d="M170 44 L196 70 H178 a8 8 0 0 1 -8 -8 Z" fill="#EEECD9" stroke="#D5D3BE" stroke-width="1"/>
+    <!-- 墨线 -->
+    <rect x="84" y="70" width="58" height="11" rx="5.5" fill="#1F4F44"/>
+    <rect x="84" y="94" width="98" height="7" rx="3.5" fill="#C4C8B4"/>
+    <rect x="84" y="110" width="82" height="7" rx="3.5" fill="#C4C8B4"/>
+    <rect x="84" y="126" width="92" height="7" rx="3.5" fill="#C4C8B4"/>
+    <!-- 一处朱笔圈点（讲义里的批注） -->
+    <circle cx="135" cy="113.5" r="13" fill="none" stroke="#DD6A43" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="58 12" transform="rotate(-28 135 113.5)"/>
+  </g>
+
+  <!-- 朱砂印：讲 -->
+  <g transform="rotate(-4 168 180)" filter="url(#sealShadow)">
+    <rect x="132" y="146" width="70" height="70" rx="13" fill="#DD6A43"/>
+    <rect x="138.5" y="152.5" width="57" height="57" rx="8" fill="none" stroke="#FFEBDD" stroke-opacity="0.55" stroke-width="2"/>
+    <text x="166.5" y="181.5" text-anchor="middle" dominant-baseline="central" font-family="'Noto Serif SC','Source Han Serif SC','STSong','SimSun',serif" font-weight="900" font-size="42" fill="#FFF6EA">讲</text>
+  </g>
+</svg>

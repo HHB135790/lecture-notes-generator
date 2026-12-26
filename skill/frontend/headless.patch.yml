@@ -1,0 +1,15 @@
+# 讲义前端用：在 headless profile 上启用本地凭证与账号接入，
+# 走 DSH 桌面已经登录的 DeepSeek 账号，不用另配 API key。
+# 用法：dsh --profile headless --patch <这个文件> ...
+- id: credentials
+  disabled: false
+- id: authorization
+  disabled: false
+- id: deepseek-account
+  disabled: false
+- id: agent-default-model
+  name: "@deepseek-ai/dsh-agent-default-model"
+  config:
+    provider: deepseek-account
+    model: deepseek-flash
+    reasoningEffort: low

@@ -1,0 +1,6 @@
+{
+  "feed_url": "https://github.com/HHB135790/lecture-notes-generator/releases/latest/download/latest.json",
+  "timeout": 6,
+  "download_timeout": 30,
+  "allow_http": false
+}

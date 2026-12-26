@@ -1,0 +1,10 @@
+{
+  "title": "世界地图（教学示意）",
+  "highlight": ["China"],
+  "highlight_color": "#C25B3F",
+  "points": [
+    {"lon": 116.4074, "lat": 39.9042, "label": "北京", "size": 6},
+    {"lon": 2.3522, "lat": 48.8566, "label": "巴黎", "size": 5}
+  ],
+  "figsize": [8.6, 5.0]
+}

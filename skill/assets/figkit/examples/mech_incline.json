@@ -1,0 +1,10 @@
+{
+  "kind": "incline",
+  "title": "斜面上滑块的受力分析",
+  "angle_deg": 30,
+  "length": 4.2,
+  "mass": "m",
+  "show_normal": true,
+  "show_friction": true,
+  "show_components": true
+}

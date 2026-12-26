@@ -1,0 +1,15 @@
+{
+  "title": "二次函数 y = x² − 2x 的图象",
+  "xlabel": "x",
+  "ylabel": "y",
+  "xlim": [-2.5, 4.5],
+  "ylim": [-3.0, 7.0],
+  "axhline0": true,
+  "axvline0": true,
+  "series": [
+    {"type": "function", "expr": "x**2 - 2*x", "from": -2.2, "to": 4.2, "label": "y = x² − 2x", "lw": 2.4},
+    {"type": "vline", "x": 1, "label": "对称轴 x = 1", "linestyle": "--", "color": "#C25B3F"},
+    {"type": "hline", "y": -1, "label": "最小值 y = −1", "linestyle": ":", "color": "#3A7A5A"}
+  ],
+  "legend": true
+}
