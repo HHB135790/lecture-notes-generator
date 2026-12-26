@@ -1257,6 +1257,7 @@ body.guide-open{overflow:hidden}
     <div class="top-right">
       <span class="pill" id="curPill" title="当前接入的模型"><span class="dot"></span><b id="curApi">…</b><span class="sep">·</span><span id="curModel">…</span></span>
       <button id="updatePill" class="update-pill" type="button" style="display:none" title="发现新版本，点此查看更新说明与下载"><span class="udot"></span><span id="updatePillText">发现新版本</span></button>
+      <button id="checkUpdateBtn" class="btn-ghost" type="button" title="手动检查是否有新版本">检查更新</button>
       <button id="notifyBtn" class="btn-ghost" type="button" title="完成提醒（系统通知）">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 15.5V10a6 6 0 0 0-12 0v5.5L4.5 18h15z"/><path d="M10 20.5h4"/></svg>
         通知
@@ -2672,14 +2673,45 @@ body.guide-open{overflow:hidden}
     if (n >= 1024) return Math.round(n / 1024) + ' KB';
     return n + ' B';
   }
+  function hideUpdateNotice() {
+    if (updateBusy) return; // 正在下载时不要被后台检查误关更新弹窗
+    updateInfo = null;
+    var pill = $('updatePill'); if (pill) pill.style.display = 'none';
+    var modal = $('updateModal'); if (modal) modal.classList.remove('show');
+  }
   function checkForUpdate() {
-    fetch('/api/update/check', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!d || !d.ok || !d.update_available) return;
+    return fetch('/api/update/check?ts=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok || !d.update_available) { hideUpdateNotice(); return; }
       updateInfo = d;
       var pill = $('updatePill'), txt = $('updatePillText');
       if (txt) txt.textContent = '发现新版本 ' + d.latest;
       if (pill) pill.style.display = '';
     }).catch(function () {});
+  }
+  function manualCheckUpdate() {
+    var btn = $('checkUpdateBtn');
+    if (!btn || btn.disabled) return;
+    var oldText = btn.textContent;
+    btn.disabled = true; btn.textContent = '检查中…';
+    fetch('/api/update/check?ts=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      btn.disabled = false; btn.textContent = oldText;
+      if (d && d.ok && d.update_available) {
+        updateInfo = d;
+        var pill = $('updatePill'), txt = $('updatePillText');
+        if (txt) txt.textContent = '发现新版本 ' + d.latest;
+        if (pill) pill.style.display = '';
+        openUpdateModal();
+      } else if (d && d.ok && !d.enabled) {
+        toast('还没配置更新源', '当前版本 ' + (d.current || '') + '；请在更新器配置里填写发布源地址。');
+      } else if (d && d.ok) {
+        toast('已是最新版本', '当前版本 ' + (d.current || '') + ' 已是最新，没有可下载的更新。', 'ok');
+      } else {
+        toast('检查更新失败', (d && d.error) || '网络不通或更新源暂时不可用，请稍后再试。');
+      }
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = oldText;
+      toast('检查更新失败', '网络不通或更新源暂时不可用，请稍后再试。');
+    });
   }
   function openUpdateModal() {
     if (!updateInfo) return;
@@ -2758,10 +2790,15 @@ body.guide-open{overflow:hidden}
         Array.prototype.forEach.call(document.querySelectorAll('#updateAssets .update-dl-btn'), function (b) { b.disabled = false; });
       });
   }
+  if ($('checkUpdateBtn')) $('checkUpdateBtn').addEventListener('click', manualCheckUpdate);
   if ($('updatePill')) $('updatePill').addEventListener('click', openUpdateModal);
   if ($('updateClose')) $('updateClose').addEventListener('click', function () { $('updateModal').classList.remove('show'); });
   if ($('updateModal')) $('updateModal').addEventListener('click', function (e) { if (e.target === $('updateModal')) $('updateModal').classList.remove('show'); });
   setTimeout(checkForUpdate, 1600);
+  // 用户可能不重启窗口就完成了补丁更新：回到窗口 / 页面重新可见 / 每分钟复检；发现已是最新就收起橙色提示
+  window.addEventListener('focus', function () { checkForUpdate(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkForUpdate(); });
+  setInterval(function () { if (!document.hidden) checkForUpdate(); }, 60000);
 
   loadSettings();
   fetch('/api/health', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (h) {
