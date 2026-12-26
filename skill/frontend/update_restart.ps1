@@ -3,6 +3,7 @@ param(
   [string]$ApplyDir = '',
   [string]$InstallDir = '',
   [string]$LogPath = '',
+  [string]$FlagPath = '',
   [switch]$NoRestart
 )
 $ErrorActionPreference = 'Stop'
@@ -29,6 +30,9 @@ try {
   $rc = $LASTEXITCODE
   Write-Log "apply exit code=$rc"
   if ($rc -ne 0) { Write-Log "apply failed rc=$rc" }
+  if ($FlagPath -and (Test-Path -LiteralPath $FlagPath)) {
+    try { Remove-Item -LiteralPath $FlagPath -Force; Write-Log 'removed restart flag before relaunch' } catch { Write-Log ("remove flag error " + $_.Exception.Message) }
+  }
 } catch {
   Write-Log ("ERROR " + $_.Exception.Message)
 }

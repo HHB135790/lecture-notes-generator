@@ -421,11 +421,19 @@ def main():
     proc = subprocess.Popen(cmd, creationflags=0x08000000)
     # 应用内「立即更新并重启」：后端写入 update_restart.flag 后，关闭本窗口（正常退出流程 → 停服务 → 交给外部 helper 应用补丁并重新启动）
     restart_flag = rt / 'update_restart.flag'
+    _watcher_started_at = time.time()
 
     def _watch_update_restart():
         while proc.poll() is None:
             try:
                 if restart_flag.exists():
+                    # 新启动的窗口若看到上一轮遗留的 flag（mtime 早于本进程启动），只清理、不关自己
+                    try:
+                        if restart_flag.stat().st_mtime < _watcher_started_at - 1.0:
+                            restart_flag.unlink()
+                            continue
+                    except Exception:
+                        pass
                     try:
                         restart_flag.unlink()
                     except Exception:

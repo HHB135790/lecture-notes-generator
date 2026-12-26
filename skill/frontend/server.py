@@ -2731,7 +2731,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 pass
             args = ['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(helper),
                     '-ParentPid', str(os.getpid()), '-ApplyDir', str(root), '-InstallDir', str(PROJECT_ROOT),
-                    '-LogPath', str(log_path)]
+                    '-LogPath', str(log_path), '-FlagPath', str(_update_dir() / 'update_restart.flag')]
             flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0x00000008)
             subprocess.Popen(args, cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, creationflags=flags, close_fds=True)
