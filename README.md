@@ -4,6 +4,13 @@
 
 Windows 本地小工具：本地 Python 服务 + Microsoft Edge 应用窗口，讲义由 Agent 在后台生成；文件不出这台电脑（除调用模型/更新检查外）。
 
+
+## 效果预览：一页课件 → 一页中文讲义
+
+![原 PPT（左）→ 生成的讲义（右）｜2026.12.26.14 实测](docs/before-after-demo.png)
+
+左：4 页英文微积分测试课件 `test-kejian14.pdf` 的第 1 页；右：生成讲义中对应的页。公式真排版（PDF MathML / Word 原生 OMML）、原题保留、中文逐页讲解；使用 `2026.12.26.14` 版真实生成，Word + PDF 均产出，机器门禁 15/15 PASS，独立评审 0 条必须改。
+
 ## 主要功能
 
 - **P.x 有课件**：按 PDF/PPTX 页序逐页写；每页按功能选「解释课件内容 / 推导 / 做一遍」；课件原题原样保留。
@@ -51,7 +58,7 @@ python skill/frontend/desktop.py
 - 版本文件：`skill/updater/version.json`
 - 更新源配置：`skill/updater/config.json` 的 `feed_url`（指向一个静态 `latest.json`；可用环境变量 `LECTURE_UPDATE_FEED` 覆盖）
 - `latest.json` 可列出 `patch`（补丁 zip）和/或 `full`（完整安装包）两个资产，每个带 `url / sha256 / size / name`
-- 客户端打开页面后后台检查；有新版本显示「发现新版本」；点开可看更新说明并下载，下载后校验大小与 SHA256，保存到 `runtime/updates/`，**不自动安装/运行**。
+- 客户端打开页面后后台检查（页头也有「检查更新」按钮）；有新版本显示「发现新版本」；点开可看更新说明并下载，下载后校验大小与 SHA256 保存到 `runtime/updates/`；补丁下载校验完成后可点「立即更新并重启」，由外部脚本自动应用补丁并重新打开新版（完整安装包需手动运行；设置与历史讲义保留）。版本升级后首次启动会自动清理旧的更新包/解压临时目录，旧备份只保留最新一个。
 - 发布新版本：更新内容 → 改 `skill/updater/version.json` → 构建安装包/补丁（`packaging/build_update_patch.py` 等）→ `python packaging/build_update_feed.py --version ... --base-url ... --note ...` 生成 `dist/update-feed/` → 上传到任意 HTTPS 静态空间/GitHub Releases，并让 `feed_url` 指向它的 `latest.json`。
 
 > 更新包中的补丁应用脚本与完整安装器都不会删除 `runtime/`。
